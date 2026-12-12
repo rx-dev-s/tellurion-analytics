@@ -497,6 +497,8 @@ func combineActualVsExpectedCoverage(snapshots []monitor.ActualVsExpected) monit
 //   - 任一快照 `coverage=unavailable` ⇒ `unavailable`：不能把「读不到」平均进「一致」；
 //   - 存在超差且没有任何归因覆盖 ⇒ `inconclusive`：未归因不得宣称一致；
 //   - 存在已归因超差 ⇒ `inconsistent_attributed`；
+//   - 无超差但覆盖 `incomplete` ⇒ `inconclusive`（E3 裁决，2026-12-12）：
+//     窗口里还有没读到的快照，「没看到差异」不等于「一致」；
 //   - 其余 ⇒ `consistent`。
 func actualVsExpectedConclusion(summary ActualVsExpectedSummary) dualrun.Conclusion {
 	switch {
@@ -506,6 +508,8 @@ func actualVsExpectedConclusion(summary ActualVsExpectedSummary) dualrun.Conclus
 		return dualrun.ConclusionInconclusive
 	case summary.Tolerance.Exceeded > 0:
 		return dualrun.ConclusionInconsistentAttributed
+	case summary.Coverage == monitor.CoverageIncomplete:
+		return dualrun.ConclusionInconclusive
 	default:
 		return dualrun.ConclusionConsistent
 	}

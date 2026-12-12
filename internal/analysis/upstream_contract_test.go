@@ -101,6 +101,32 @@ func TestUpstreamContractArtifactFailClosed(t *testing.T) {
 	missingReturns.BenchmarkSectorReturns = nil
 	mustIncompleteMissing(t, validatePortfolioSnapshot(missingReturns), "benchmark_sector_returns")
 
+	// E3（2026-12-12）：map 非空但**单个持仓行业**缺数据，也必须 fail-closed。
+	twoSectors := PortfolioSnapshot{
+		Holdings: []Holding{
+			{Symbol: "A", Sector: "tech", Weight: 0.6, PeriodReturn: 0.1},
+			{Symbol: "B", Sector: "fin", Weight: 0.4, PeriodReturn: 0.02},
+		},
+		BenchmarkSectorWeights: map[string]float64{"tech": 0.6, "fin": 0.4},
+		BenchmarkSectorReturns: map[string]float64{"tech": 0.08, "fin": 0.01},
+		BenchmarkReturn:        0.052,
+		DatasetHash:            "h2",
+	}
+	if err := validatePortfolioSnapshot(twoSectors); err != nil {
+		t.Fatalf("two-sector snapshot rejected: %v", err)
+	}
+	missingFinWeight := twoSectors
+	missingFinWeight.BenchmarkSectorWeights = map[string]float64{"tech": 0.6}
+	mustIncompleteMissing(t, validatePortfolioSnapshot(missingFinWeight), "benchmark_sector_weights[fin]")
+
+	missingFinReturn := twoSectors
+	missingFinReturn.BenchmarkSectorReturns = map[string]float64{"tech": 0.08}
+	mustIncompleteMissing(t, validatePortfolioSnapshot(missingFinReturn), "benchmark_sector_returns[fin]")
+
+	noSector := twoSectors
+	noSector.Holdings = []Holding{{Symbol: "C", Sector: "  ", Weight: 1, PeriodReturn: 0.1}}
+	mustIncompleteMissing(t, validatePortfolioSnapshot(noSector), "holdings.sector")
+
 	exposures := FactorExposures{
 		Factors:     []FactorExposure{{Name: "value", Exposure: 1, FactorReturn: 0.05}},
 		DatasetHash: "f1",

@@ -36,8 +36,9 @@ func validateResultContract(resp *BacktestResponse) error {
 // validatePortfolioSnapshot 校验 R2 的 Brinson 输入契约（docs/api-schema.md §6.2）。
 //
 // dataset_hash 必须是必填：它是 report_id 的 input_hash 组成部分，缺了就无法
-// 区分 artifact 换版，同键会复用旧结论。行业权重 / 收益同理——缺了会静默按 0
-// 计算出一份「看起来正常」的归因，必须 fail-closed。
+// 区分 artifact 换版，同键会复用旧结论。行业权重 / 收益逐行业同样必填：
+// 缺某个持仓行业的数据时，Brinson 会静默按 0 计算出一份「看起来正常」的归因，
+// 必须 fail-closed（E3，2026-12-12：此前的实现只查 map 非空，与本注释不一致）。
 func validatePortfolioSnapshot(snapshot PortfolioSnapshot) error {
 	if len(snapshot.Holdings) == 0 {
 		return &IncompleteError{Missing: "holdings"}
@@ -50,6 +51,21 @@ func validatePortfolioSnapshot(snapshot PortfolioSnapshot) error {
 	}
 	if len(snapshot.BenchmarkSectorReturns) == 0 {
 		return &IncompleteError{Missing: "benchmark_sector_returns"}
+	}
+	for _, h := range snapshot.Holdings {
+		sector := strings.TrimSpace(h.Sector)
+		if sector == "" {
+			return &IncompleteError{Missing: "holdings.sector",
+				Detail: "holding " + h.Symbol + " has no sector（无法对到基准行业）"}
+		}
+		if _, ok := snapshot.BenchmarkSectorWeights[sector]; !ok {
+			return &IncompleteError{Missing: "benchmark_sector_weights[" + sector + "]",
+				Detail: "holding " + h.Symbol + " 的行业在基准权重里缺失（不得按 0 计算）"}
+		}
+		if _, ok := snapshot.BenchmarkSectorReturns[sector]; !ok {
+			return &IncompleteError{Missing: "benchmark_sector_returns[" + sector + "]",
+				Detail: "holding " + h.Symbol + " 的行业在基准收益里缺失（不得按 0 计算）"}
+		}
 	}
 	return nil
 }

@@ -73,12 +73,7 @@ func buildMonteCarloPayload(resp *BacktestResponse, n int, seed int64, method st
 		}
 	case MethodShuffle:
 		for i := 0; i < n; i++ {
-			perm := rng.Perm(len(returns))
-			draw := make([]float64, len(returns))
-			for j, idx := range perm {
-				draw[j] = returns[idx]
-			}
-			samples = append(samples, cumulativeReturn(draw))
+			samples = append(samples, cumulativeReturn(shuffleDraw(returns, rng)))
 		}
 	default:
 		return MonteCarloPayload{}, invalidf("unknown method %q", method)
@@ -101,6 +96,20 @@ func buildMonteCarloPayload(resp *BacktestResponse, n int, seed int64, method st
 		UsageNote: SyntheticUsageNote,
 		Caliber:   MonteCarloCaliberID,
 	}, nil
+}
+
+// shuffleDraw 按 rng 给出的排列重排 returns（E3，2026-12-12 抽出）。
+//
+// 单独抽出的理由：shuffle 的**统计量**（Mean/StdDev/分位）对排列不变——
+// 用它们当 oracle，把 rng.Perm 换成「原样返回」也不会红。排序是否真的发生，
+// 只能在重排向量这一层验证（见 montecarlo_test.go）。
+func shuffleDraw(returns []float64, rng *rand.Rand) []float64 {
+	perm := rng.Perm(len(returns))
+	draw := make([]float64, len(returns))
+	for j, idx := range perm {
+		draw[j] = returns[idx]
+	}
+	return draw
 }
 
 // percentile 取最近秩：idx = round(p × (n-1))，越界夹到两端。

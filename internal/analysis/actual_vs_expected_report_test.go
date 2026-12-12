@@ -566,3 +566,47 @@ func TestActualVsExpectedReplayDoesNotReland(t *testing.T) {
 		t.Fatalf("快照事实变了但复用了同一 report_id")
 	}
 }
+
+// TestActualVsExpectedConclusion_CoverageIncompleteIsNotConsistent 是 E3 的
+// 数值边界用例（2026-12-12）：窗口里还有没读到的快照时，「没看到超差」
+// 不等于「一致」。此前 incomplete 落入 default 直接得到 consistent。
+func TestActualVsExpectedConclusion_CoverageIncompleteIsNotConsistent(t *testing.T) {
+	cases := []struct {
+		name    string
+		summary ActualVsExpectedSummary
+		want    dualrun.Conclusion
+	}{
+		{
+			name:    "incomplete 且无超差",
+			summary: ActualVsExpectedSummary{Coverage: monitor.CoverageIncomplete},
+			want:    dualrun.ConclusionInconclusive,
+		},
+		{
+			name: "incomplete 且已归因超差仍是 inconsistent_attributed",
+			summary: ActualVsExpectedSummary{
+				Coverage:    monitor.CoverageIncomplete,
+				Tolerance:   ActualVsExpectedToleranceDistribution{Exceeded: 1},
+				Attribution: ActualVsExpectedAttributionSection{Status: monitor.DimensionPresent},
+			},
+			want: dualrun.ConclusionInconsistentAttributed,
+		},
+		{
+			name: "unavailable 优先于一切",
+			summary: ActualVsExpectedSummary{
+				Coverage:  monitor.CoverageUnavailable,
+				Tolerance: ActualVsExpectedToleranceDistribution{Exceeded: 1},
+			},
+			want: dualrun.ConclusionUnavailable,
+		},
+		{
+			name:    "complete 且无超差才是 consistent",
+			summary: ActualVsExpectedSummary{Coverage: monitor.CoverageComplete},
+			want:    dualrun.ConclusionConsistent,
+		},
+	}
+	for _, tc := range cases {
+		if got := actualVsExpectedConclusion(tc.summary); got != tc.want {
+			t.Fatalf("%s: conclusion = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"math/rand"
+	"slices"
+	"sort"
 	"testing"
 )
 
@@ -39,18 +42,50 @@ func TestMonteCarloDeterministicPerSeed(t *testing.T) {
 	}
 }
 
-func TestMonteCarloShuffleIsDeterministic(t *testing.T) {
-	resp := testResult("r1", 40)
-	a, err := buildMonteCarloPayload(resp, 50, 7, MethodShuffle)
-	if err != nil {
-		t.Fatalf("shuffle: %v", err)
+// TestMonteCarloShuffleIsOrderSensitiveAndDeterministic（E3，2026-12-12）。
+//
+// 原用例比较 Mean/StdDev —— 二者对排列**不变**（shuffle 只换顺序，乘积累积
+// 可交换），把 rng.Perm 换成「原样返回」也永远绿。这里改在重排向量层验证：
+//   - 同一 rng 的前两次排列不同（真的在打乱）；
+//   - 同一 seed 新建 rng 复现第一次排列（可复现）；
+//   - 不同 seed 产生不同排列（seed 真的参与）；
+//   - 排序后的多重集与输入一致（只换顺序，不增删样本）。
+func TestMonteCarloShuffleIsOrderSensitiveAndDeterministic(t *testing.T) {
+	returns := calculateReturns(testResult("r1", 40).PortfolioValues)
+	if len(returns) < 8 {
+		t.Fatalf("fixture returns 太少（%d），无法验证排列", len(returns))
 	}
-	b, err := buildMonteCarloPayload(resp, 50, 7, MethodShuffle)
-	if err != nil {
-		t.Fatalf("shuffle: %v", err)
+
+	rng := rand.New(rand.NewSource(7))
+	first := shuffleDraw(returns, rng)
+	second := shuffleDraw(returns, rng)
+	if slices.Equal(first, second) {
+		t.Fatal("同一 rng 连续两次 shuffle 得到相同排列：排列没有生效")
 	}
-	if a.Mean != b.Mean || a.StdDev != b.StdDev {
-		t.Fatalf("shuffle not reproducible: %+v vs %+v", a, b)
+
+	fresh := shuffleDraw(returns, rand.New(rand.NewSource(7)))
+	if !slices.Equal(first, fresh) {
+		t.Fatal("同一 seed 新建 rng 没有复现第一次排列：不可复现")
+	}
+
+	otherSeed := shuffleDraw(returns, rand.New(rand.NewSource(8)))
+	if slices.Equal(first, otherSeed) {
+		t.Fatal("不同 seed 得到相同排列：seed 没有参与 shuffle")
+	}
+
+	assertSameMultiset(t, returns, first)
+	assertSameMultiset(t, returns, otherSeed)
+}
+
+// assertSameMultiset 断言两个切片是同一多重集（shuffle 只换顺序）。
+func assertSameMultiset(t *testing.T, want, got []float64) {
+	t.Helper()
+	a := append([]float64(nil), want...)
+	b := append([]float64(nil), got...)
+	sort.Float64s(a)
+	sort.Float64s(b)
+	if !slices.Equal(a, b) {
+		t.Fatalf("shuffle 改变了样本集合：\nwant %v\ngot  %v", a, b)
 	}
 }
 
