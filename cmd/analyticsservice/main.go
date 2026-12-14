@@ -26,6 +26,7 @@ import (
 
 	"github.com/ruoxizhnya/tellurion-kit/auth"
 	kithttp "github.com/ruoxizhnya/tellurion-kit/auth/httpadapter"
+	kitotel "github.com/ruoxizhnya/tellurion-kit/otel"
 
 	"tellurion-analytics/internal/analysis"
 	"tellurion-analytics/internal/httpapi"
@@ -61,6 +62,14 @@ func main() {
 	allowInsecure := flag.Bool("allow-insecure", envBool("AUTH_ALLOW_INSECURE", true),
 		"allow any no-secret mode at all (false = JWT_SECRET is mandatory and a missing secret refuses startup)")
 	flag.Parse()
+
+	// ADR-054 D5：追踪初始化。没有 OTEL_EXPORTER_OTLP_ENDPOINT 时是 no-op
+	// （不导出但装 propagator，traceparent 在这一跳不断）；失败只降级为无追踪。
+	shutdownTracing, traceErr := kitotel.Init(context.Background(), kitotel.ConfigFromEnv("analytics-service"))
+	if traceErr != nil {
+		log.Printf("analyticsservice: tracing disabled (init failed): %v", traceErr)
+	}
+	defer func() { _ = shutdownTracing(context.Background()) }()
 
 	// 「显式声明」= 部署者主动写下 AUTH_INSECURE_EXPOSURE=loopback-published，或显式把
 	// AUTH_ALLOW_INSECURE / -allow-insecure 置为 true。默认值（未设置）**不算**声明，
@@ -233,6 +242,8 @@ const healthzPath = "/healthz"
 
 // newMux 把公开探针与业务 HTTP 面拼起来。抽出来是为了能测：进程装配里
 // 「探针确实注册了」不是一个能靠读代码断言的事实。
+//
+// ADR-054 D5：追踪包在最外层 —— 探针与被鉴权 503 拒掉的请求同样有 span。
 func newMux(api http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", api)
@@ -247,7 +258,7 @@ func newMux(api http.Handler) http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprintln(w, "ok")
 	})
-	return mux
+	return kitotel.Handler("analytics-service")(mux)
 }
 
 // authMode 是本进程的鉴权三态（六仓统一口径）。
