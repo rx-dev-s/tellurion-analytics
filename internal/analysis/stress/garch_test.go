@@ -31,10 +31,6 @@ type garchTruth struct {
 
 func (g garchTruth) persistence() float64 { return g.Alpha + g.Gamma/2 + g.Beta }
 
-func (g garchTruth) params() garchParams {
-	return garchParams{omega: g.Omega, alpha: g.Alpha, gamma: g.Gamma, beta: g.Beta}
-}
-
 // syntheticGARCHPrices 按给定参数生成价格路径（对数收益即模型收益）。
 func syntheticGARCHPrices(n int, truth garchTruth, seed uint64) []float64 {
 	r := newRNG(seed)

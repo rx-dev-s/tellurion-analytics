@@ -53,11 +53,6 @@ const (
 // labelIDPattern 与设计 §2.1 的稳定 ID 规则一致（research/universe/label 共用）。
 var labelIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{2,63}$`)
 
-// coreVersionedRefPattern 是**外部 owner**（core）的版本化引用形状，与 contracts
-// `research/validate.go` 逐字一致：`core.walkforward.metrics/v1`（路径式）或
-// `ashare-metric-v1`（core 现有指标口径 ID）。裸字符串（无 `/vN` 也无 `-vN`）拒绝。
-var coreVersionedRefPattern = regexp.MustCompile(`^(?:[a-z0-9][a-z0-9._:-]*/v[0-9]+|[a-z0-9][a-z0-9._:-]*-v[0-9]+)$`)
-
 // versionedRefPattern 是**本仓 owner** 的版本化引用形状：在 core 的两种写法之外
 // 也接受本仓既有口径 id 的 `.vN` 形式（`wfa.oos.v1` / `wfa.diff.v1`，
 // ARCHITECTURE.md §10.1 已登记）。本仓 caliber 的权威是下面的闭集，形状只是第一道门。
