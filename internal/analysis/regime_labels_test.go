@@ -134,3 +134,53 @@ func TestRegimeStudyDeclaredLabelOrder(t *testing.T) {
 		t.Fatalf("可选集合 = %q", got)
 	}
 }
+
+// TestRegimeStudyEmptyLabelFails：空值标签（""）必须显式失败。
+//
+// 空串是最容易「看起来像键」的缺键形态：若放行，`selected[""]` 会建出一个空 regime 键，
+// 报告里多出一行无名 regime，读的人无法判断它是「某个 regime 没标签」还是「真的有个空档」。
+// 判据与未登记标签一致（`invalid_params` + 点名空标签 + 可选集合 + 不产半份报告）。
+func TestRegimeStudyEmptyLabelFails(t *testing.T) {
+	in := regimeStudyFixture(t, false) // 定义只登记 calm / crisis
+	in.Labels.Labels[7] = ""           // 落在 IS 段
+
+	report, err := StudyRegimes(in)
+	if err == nil {
+		t.Fatal("空 regime 标签必须失败，实际出了报告")
+	}
+	if !errors.Is(err, ErrInvalidParams) {
+		t.Fatalf("应为参数错误，得到 %v", err)
+	}
+	for _, want := range []string{`""`, "calm, crisis"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("错误信息未点名 %s：%v", want, err)
+		}
+	}
+	if report.Verdict != "" || report.Selected != nil || len(report.Stability) != 0 {
+		t.Fatalf("失败时不得产出半份报告：%+v", report)
+	}
+}
+
+// TestRegimeOOSRoutingEmptyLabelFails：绕过入口直接打路由，空值标签也必须显式失败，
+// 不得 panic，也不得静默回退基线包（回退会把「键缺失」伪装成「用了别的口径」）。
+func TestRegimeOOSRoutingEmptyLabelFails(t *testing.T) {
+	in := regimeStudyFixture(t, false)
+	split := len(in.Labels.Labels) / 2
+	in.Labels.Labels[split+1] = "" // 落在 OOS 段，必然经过路由
+
+	selected, oos, err := regimeOOS(in, split)
+	if err == nil {
+		t.Fatalf("空标签路由必须失败，实际 selected=%v oos=%+v", selected, oos)
+	}
+	if !errors.Is(err, ErrInvalidParams) {
+		t.Fatalf("应为参数错误，得到 %v", err)
+	}
+	for _, want := range []string{`""`, "calm, crisis"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("路由错误未点名 %s：%v", want, err)
+		}
+	}
+	if selected != nil {
+		t.Fatalf("失败时不得返回选中包：%v", selected)
+	}
+}
