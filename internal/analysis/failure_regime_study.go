@@ -406,14 +406,11 @@ func failureMissReason(in FailureStudyInput, from int) string {
 		if ruleHolds(rule, value) {
 			continue
 		}
-		parts = append(parts, rule.Feature+"="+formatFeatureValue(value)+" 不满足 "+
-			rule.Operator+" "+formatFeatureValue(rule.Threshold))
+		parts = append(parts, rule.Feature+"="+formatFloat(value)+" 不满足 "+
+			rule.Operator+" "+formatFloat(rule.Threshold))
 	}
 	if len(parts) == 0 {
 		return "该段所有期规则均不成立"
 	}
 	return "该段首期（第 " + strconv.Itoa(from) + " 期）起规则不成立：" + strings.Join(parts, "；")
 }
-
-// formatFeatureValue 固定 4 位小数，保证报告文本可逐字节对拍。
-func formatFeatureValue(v float64) string { return strconv.FormatFloat(v, 'f', 4, 64) }
