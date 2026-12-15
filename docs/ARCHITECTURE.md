@@ -52,7 +52,7 @@ tellurion-analytics ──(只读)──► core / run（结果）
         └──(只读)──► tellurion-data（基准、因子值）
 ```
 
-**今日实况（2026-11-11 校准）**：`go.mod` 的直接依赖两条——`github.com/jackc/pgx/v5 v5.11.0`（PG Store 与迁移执行）与 `github.com/ruoxizhnya/tellurion-kit v0.2.0`（鉴权机制；2026-10-25 W3 接入时是 `v0.1.1`，同日随 kit `KT-11` 升到 `v0.1.4`，2026-11-10 随 `KT-13` 升到 `v0.2.0`——`v0.1.1` 会把裁-17 的 `sub=service:<repo>` 非数字 subject 判 401，服务间调用读不到本仓策略表）；**内部仓只有 kit 这一条**。**本仓不依赖 `tellurion-contracts`**：R1 / R2 的 DTO owner 已裁 = **本仓**（裁决 ③，2026-10-25 主任口径），本地形状冻结在 `internal/analysis/model.go`（§9.8），触发迁移的条件写死为「core 或 orchestration 出现 import analytics DTO 的 Go 代码」（HTTP 交互不算）——成文见 `api-schema.md` §6.4。
+**今日实况（2026-12-16 实测校准；本节旧文是 2026-11-11 快照）**：`go.mod` 的直接依赖三条——`github.com/jackc/pgx/v5 v5.11.0`（PG Store 与迁移执行）、`github.com/ruoxizhnya/tellurion-kit v0.9.1`（鉴权机制；2026-10-25 W3 接入时是 `v0.1.1`，同日随 kit `KT-11` 升到 `v0.1.4`，2026-11-10 随 `KT-13` 升到 `v0.2.0`，此后随跨仓升 pin 到 `v0.9.1`——`v0.1.1` 会把裁-17 的 `sub=service:<repo>` 非数字 subject 判 401，服务间调用读不到本仓策略表）与 `github.com/ruoxizhnya/tellurion-contracts v0.32.0`（**2026-12 起有 contracts 依赖**：V3.0 M0~M4 的 `research` / `evidence` / `dualrun` / `monitor` / `lifecycle` / `model` 六个纯形状包的窄例外，白名单见 `AGENTS.md` §4 与 `api-schema.md` §6.4.1；`analysis` 自身的报告 DTO 仍住本仓）。**本仓不依赖 `tellurion-contracts`**：R1 / R2 的 DTO owner 已裁 = **本仓**（裁决 ③，2026-10-25 主任口径），本地形状冻结在 `internal/analysis/model.go`（§9.8），触发迁移的条件写死为「core 或 orchestration 出现 import analytics DTO 的 Go 代码」（HTTP 交互不算）——成文见 `api-schema.md` §6.4。
 
 ⇒ 依赖方向图里**没有 contracts 那一层**：DTO 只在本仓出现，不向其他仓输出；将来真迁（触发条件命中）时按 contracts ADR-0001 ① 迁，端口方法集与校验语义不变。守卫 `TestUpstreamContractOwnerStaysLocal` 钉住「本仓源码零 contracts import」。
 
@@ -221,7 +221,7 @@ tellurion-analytics ──(只读)──► core / run（结果）
 
 **故意取舍（不是遗漏）**
 
-1. **内部仓依赖只有 kit 一条**：`go.mod` 的直接依赖是 `pgx v5.11.0`（第三方驱动）+ `tellurion-kit v0.2.0`（鉴权机制，W3 接入 `v0.1.1` → `v0.1.4`，2026-11-10 随 `KT-13` 升 `v0.2.0`）；**contracts 零依赖**——R1 / R2 的 DTO owner 已裁 = **本仓**（裁决 ③，2026-10-25），本地镜像**不是「等契约发布就迁走」的临时态**：触发迁移的条件写死为「core 或 orchestration 出现 import analytics DTO 的 Go 代码」（HTTP 交互不算），成文在 `api-schema.md` §6.4，守卫 `TestUpstreamContractOwnerStaysLocal`（本仓源码零 contracts import）钉住。
+1. **内部仓依赖 = kit（鉴权）+ contracts（六个纯形状包窄例外）**：`go.mod` 的直接依赖是 `pgx v5.11.0`（第三方驱动）+ `tellurion-kit v0.9.1`（鉴权机制，W3 接入 `v0.1.1` → `v0.1.4`，2026-11-10 随 `KT-13` 升 `v0.2.0`，2026-12-16 实测 `v0.9.1`）+ `tellurion-contracts v0.32.0`（V3.0 M0~M4 的 `research` / `evidence` / `dualrun` / `monitor` / `lifecycle` / `model` 六个纯形状包，2026-12-16 实测）；`analysis` DTO 的 owner 仍是**本仓**（裁决 ③，2026-10-25），本地镜像**不是「等契约发布就迁走」的临时态**：触发迁移的条件写死为「core 或 orchestration 出现 import analytics DTO 的 Go 代码」（HTTP 交互不算），成文在 `api-schema.md` §6.4，守卫 `TestUpstreamContractOwnerStaysLocal` 钉住白名单之外的 contracts 包一律红。
 2. **PG 是生产 Store，Memory 只做测试 / 无库本地装配**：启动时给了 DSN 就连接 + 迁移；空 DSN 会打 WARNING。`completed` 不可变由应用层 + DB 触发器双保险（ADR-0002）。
 3. **R1 已落 ⇒ `ResultReader` 读的是持久读面**（2026-10-25，core B6-3 `8537ffd`）：`status` 的唯一权威是 `backtest_jobs.result_status`，缺 `status` 只剩「上游没升到 R1」一种含义，照旧 fail-closed、**不解析错误串**；URL / DTO / 端口方法集都没动（§9.7 R1 原先的预期成立）。~~残留两条偏差~~ **偏差① 已于 2026-11-10 结清**（core K4 / 裁决 ⑲：pending/running → 409 `run_result_incomplete`、failed → 409 `run_result_failed`、`result_status=invalid` 仍返 200 并由本仓映射 409 `run_result_invalid`；本仓按 code 与 `status` 双轨映射）；**偏差②（Migration 059 存量回填）登记为不可恢复的历史数据**，不再等代码修。
 4. **R2 的 DTO owner 已裁 = 本仓（2026-10-25，裁决 ③）**：`GET /runs/{id}/portfolio-snapshot` / `/factor-exposures` 是 **interim wire 形状**（上游 artifact 面尚未由 core 定稿），但**消费端 DTO 的 owner 不再是「待定」**——留在本仓，触发迁移的条件见 `api-schema.md` §6.4。端口方法集与校验语义在真迁移时不变。
