@@ -522,14 +522,13 @@ func renderWFAUnusableHeader(folds []WFAUnusableFold) string {
 
 // renderWFAFoldRow 渲染逐折一行；不可用折的指标留「—」，不拿 0 顶替。
 func renderWFAFoldRow(record WFAFoldRecord) string {
-	sharpe, totalReturn, maxDD, trades := "—", "—", "—", "—"
+	sharpe, totalReturn, maxDD := "—", "—", "—"
+	trades := wfaInt(0)
 	if record.Metrics != nil {
 		sharpe = wfaFloat(record.Metrics.SharpeRatio)
 		totalReturn = wfaFloat(record.Metrics.TotalReturn)
 		maxDD = wfaFloat(record.Metrics.MaxDrawdown)
 		trades = wfaInt(len(record.Trades))
-	} else {
-		trades = wfaInt(0)
 	}
 	registered := "未登记"
 	if record.Request.Snapshot.DataVersionRegistered {

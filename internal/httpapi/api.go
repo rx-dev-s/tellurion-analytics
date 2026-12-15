@@ -399,9 +399,8 @@ func (s *Server) dualRunDiff(w http.ResponseWriter, r *http.Request) {
 // 用查询参数而不是路径段：`report_ref` 自带 `://`，塞进路径会被 URL 编码成一段难读的
 // 转义串。回读时 `report_hash` 从已存报告体复算，不是另存的一份。
 func (s *Server) getDualRunDiffReport(w http.ResponseWriter, r *http.Request) {
-	ref := r.URL.Query().Get("report_ref")
-	if ref == "" {
-		writeInvalidParams(w, errors.New("report_ref is required"))
+	ref, ok := reportRefQuery(w, r)
+	if !ok {
 		return
 	}
 	view, err := s.svc.GetDualRunDiffReport(r.Context(), ref)
@@ -409,15 +408,7 @@ func (s *Server) getDualRunDiffReport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"report_id":     view.Report.ReportID,
-		"run_id":        view.Report.RunID,
-		"analysis_type": view.Report.AnalysisType,
-		"status":        view.Report.Status,
-		"report":        json.RawMessage(view.Report.Body),
-		"report_ref":    view.ReportRef,
-		"report_hash":   view.ReportHash,
-	})
+	writeReportView(w, view.Report, view.ReportRef, view.ReportHash)
 }
 
 // actualVsExpected 是 V3.0 M3b T9 的五维「实际 vs 预期」报告端点（**同步、持久化**）。
@@ -449,9 +440,8 @@ func (s *Server) actualVsExpected(w http.ResponseWriter, r *http.Request) {
 // 用查询参数而不是路径段：`report_ref` 自带 `://`，塞进路径会被 URL 编码成一段难读的
 // 转义串。回读时 `report_hash` 从已存报告体复算，不是另存的一份。
 func (s *Server) getActualVsExpectedReport(w http.ResponseWriter, r *http.Request) {
-	ref := r.URL.Query().Get("report_ref")
-	if ref == "" {
-		writeInvalidParams(w, errors.New("report_ref is required"))
+	ref, ok := reportRefQuery(w, r)
+	if !ok {
 		return
 	}
 	view, err := s.svc.GetActualVsExpectedReport(r.Context(), ref)
@@ -459,15 +449,7 @@ func (s *Server) getActualVsExpectedReport(w http.ResponseWriter, r *http.Reques
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"report_id":     view.Report.ReportID,
-		"run_id":        view.Report.RunID,
-		"analysis_type": view.Report.AnalysisType,
-		"status":        view.Report.Status,
-		"report":        json.RawMessage(view.Report.Body),
-		"report_ref":    view.ReportRef,
-		"report_hash":   view.ReportHash,
-	})
+	writeReportView(w, view.Report, view.ReportRef, view.ReportHash)
 }
 
 // revalidation 是 V3.0 M3c T14 的再验证触发证据报告端点（**同步、持久化**）。
@@ -499,9 +481,8 @@ func (s *Server) revalidation(w http.ResponseWriter, r *http.Request) {
 // 用查询参数而不是路径段：`report_ref` 自带 `://`，塞进路径会被 URL 编码成一段难读的
 // 转义串。回读时 `report_hash` 从已存报告体复算，不是另存的一份。
 func (s *Server) getRevalidationReport(w http.ResponseWriter, r *http.Request) {
-	ref := r.URL.Query().Get("report_ref")
-	if ref == "" {
-		writeInvalidParams(w, errors.New("report_ref is required"))
+	ref, ok := reportRefQuery(w, r)
+	if !ok {
 		return
 	}
 	view, err := s.svc.GetRevalidationReport(r.Context(), ref)
@@ -509,15 +490,7 @@ func (s *Server) getRevalidationReport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"report_id":     view.Report.ReportID,
-		"run_id":        view.Report.RunID,
-		"analysis_type": view.Report.AnalysisType,
-		"status":        view.Report.Status,
-		"report":        json.RawMessage(view.Report.Body),
-		"report_ref":    view.ReportRef,
-		"report_hash":   view.ReportHash,
-	})
+	writeReportView(w, view.Report, view.ReportRef, view.ReportHash)
 }
 
 // modelEvaluation 是 V3.0 M4 T5 的模型评估（扣费后增量 / 漂移 / 归因）报告端点
@@ -550,9 +523,8 @@ func (s *Server) modelEvaluation(w http.ResponseWriter, r *http.Request) {
 // 用查询参数而不是路径段：`report_ref` 自带 `://`，塞进路径会被 URL 编码成一段难读的
 // 转义串。回读时 `report_hash` 从已存报告体复算，不是另存的一份。
 func (s *Server) getModelEvaluationReport(w http.ResponseWriter, r *http.Request) {
-	ref := r.URL.Query().Get("report_ref")
-	if ref == "" {
-		writeInvalidParams(w, errors.New("report_ref is required"))
+	ref, ok := reportRefQuery(w, r)
+	if !ok {
 		return
 	}
 	view, err := s.svc.GetModelEvaluationReport(r.Context(), ref)
@@ -560,15 +532,7 @@ func (s *Server) getModelEvaluationReport(w http.ResponseWriter, r *http.Request
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"report_id":     view.Report.ReportID,
-		"run_id":        view.Report.RunID,
-		"analysis_type": view.Report.AnalysisType,
-		"status":        view.Report.Status,
-		"report":        json.RawMessage(view.Report.Body),
-		"report_ref":    view.ReportRef,
-		"report_hash":   view.ReportHash,
-	})
+	writeReportView(w, view.Report, view.ReportRef, view.ReportHash)
 }
 
 func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
@@ -602,6 +566,30 @@ func (s *Server) exportReport(w http.ResponseWriter, r *http.Request) {
 	if _, err := w.Write(body); err != nil {
 		log.Printf("httpapi: write export: %v", err)
 	}
+}
+
+// reportRefQuery 取只读回读必需的 `report_ref`；缺失即 400。
+func reportRefQuery(w http.ResponseWriter, r *http.Request) (string, bool) {
+	ref := r.URL.Query().Get("report_ref")
+	if ref == "" {
+		writeInvalidParams(w, errors.New("report_ref is required"))
+		return "", false
+	}
+	return ref, true
+}
+
+// writeReportView 输出只读回读的统一响应：公共信封 + 已存报告体 + 端点级坐标。
+// `report_hash` 由服务侧从报告体复算，不随响应回写。
+func writeReportView(w http.ResponseWriter, rep analysis.Report, reportRef, reportHash string) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"report_id":     rep.ReportID,
+		"run_id":        rep.RunID,
+		"analysis_type": rep.AnalysisType,
+		"status":        rep.Status,
+		"report":        json.RawMessage(rep.Body),
+		"report_ref":    reportRef,
+		"report_hash":   reportHash,
+	})
 }
 
 // writeSync 把已存报告体解回 payload，与公共信封合并成扁平响应。
